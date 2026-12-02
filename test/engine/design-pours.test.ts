@@ -61,3 +61,14 @@ test("the cache key leaves out source positions but not what the fill depends on
   expect(pourInputKey({ ...inputs, board: { ...board, holes: [] } })).not.toBe(pourInputKey(inputs))
   expect(cachedPourFills(inputs)).toEqual(fillPours(inputs))
 })
+
+test("a class voltage set on a board already filled refills the pours with the wider gap", () => {
+  const rules = (voltage: string) => `netClasses:\n  hv:\n${voltage}    nets: [GND]\n`
+  const first = buildDesign({ ...circuit(), "rules.yaml": rules("") }, MAIN)
+  const second = buildDesign({ ...circuit(), "rules.yaml": rules("    voltage: 400\n") }, MAIN)
+  const [before, after] = [first.pcb.pours[0], second.pcb.pours[0]]
+  expect(after?.polygons).not.toEqual(before?.polygons)
+  expect(after?.area).toBeLessThan(before?.area ?? 0)
+  const pourClash = second.violations.filter((v) => v.code === "copper-clearance" && v.items.some((item) => item.startsWith("copperpour:")))
+  expect(pourClash).toEqual([])
+})

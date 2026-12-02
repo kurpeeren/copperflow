@@ -39,7 +39,7 @@ export function pourInputKey(inputs: PourInputs): string {
     pads: pads.map((p) => [p.shape, p.x, p.y, p.width, p.height, p.rotation, p.layers, p.cornerRadius ?? null, p.net ?? null]),
     tracks: tracks.map((t) => [t.layer, t.width, t.points, t.net ?? null, t.missingLayer ?? null]),
     vias: vias.map((v) => [v.at, v.diameter, v.layers, v.net ?? null, v.missingLayer ?? null]),
-    rules: [rules.fabrication.boardEdgeClearance, rules.fabrication.minClearance, rules.classes.map((c) => [c.name, c.clearance]), rules.classClearance],
+    rules: [rules.fabrication.boardEdgeClearance, rules.fabrication.minClearance, rules.classes.map((c) => [c.name, c.clearance, c.voltage ?? null]), rules.classClearance],
     classes: [undefined, ...nets].map((net) => [net ?? null, inputs.classOf(net)]),
   })
 }
