@@ -6,7 +6,7 @@ import { GridIndex, type Box } from "../checks/grid-index.js"
 import type { Board, Hole, Keepout, Point } from "../model.js"
 import { naturalCompare } from "../order.js"
 import type { PcbLayout } from "../pcb.js"
-import { requiredClearance } from "../rules/classes.js"
+import { requiredClearance, widestClearance } from "../rules/classes.js"
 import { DEFAULT_CLASS } from "../rules/profiles.js"
 import type { Rules } from "../rules/schema.js"
 import type { ViaSize } from "../rules/track-defaults.js"
@@ -194,8 +194,7 @@ export function routerWorld(layout: PcbLayout, rules: Rules, classOf: ClassOf): 
   const obstacles = obstaclesOf(layout, classOf)
   const index = new GridIndex<Obstacle>(INDEX_CELL)
   for (const obstacle of obstacles) index.insert(obstacle, obstacle.box)
-  const names = [DEFAULT_CLASS.name, ...rules.classes.map((c) => c.name)]
-  const widestGap = Math.max(...names.flatMap((a) => names.map((b) => requiredClearance(rules, a, b))))
+  const widestGap = widestClearance(rules)
   return {
     layout,
     rules,

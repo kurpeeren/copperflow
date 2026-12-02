@@ -77,6 +77,12 @@ export function requiredClearance(rules: Rules, classA: string, classB: string):
   return Math.max(clearanceOf(rules, classA), clearanceOf(rules, classB), rules.fabrication.minClearance, voltageClearance(rules, classA, classB), ...pair)
 }
 
+/** The widest gap any two classes of the rules need, the default class among them: how far a clearance check looks. */
+export function widestClearance(rules: Rules): number {
+  const names = [DEFAULT_CLASS.name, ...rules.classes.map((netClass) => netClass.name)]
+  return Math.max(...names.flatMap((a) => names.map((b) => requiredClearance(rules, a, b))))
+}
+
 /** " at 60 V" when the voltage between the two classes sets the gap `required`, for a message; else "". */
 export function voltageWords(rules: Rules, classA: string, classB: string, required: number): string {
   const volts = pairVoltage(rules, classA, classB)

@@ -3,7 +3,7 @@ import { copperTouches } from "../copper.js"
 import type { CornerGuard } from "../fillet.js"
 import type { Point } from "../model.js"
 import type { PcbLayout, PcbTrack } from "../pcb.js"
-import { DEFAULT_CLASS } from "../rules/profiles.js"
+import { widestClearance } from "../rules/classes.js"
 import type { Rules } from "../rules/schema.js"
 import { clearanceChecks } from "./copper-clearance.js"
 import { copperPieces, padPieces, type ClassOf, type CopperPiece } from "./copper-pieces.js"
@@ -30,7 +30,7 @@ export interface GuardContext {
 export interface GuardPieces {
   copper: CopperPiece[]
   pads: CopperPiece[]
-  /** The widest clearance any two classes can need: how far around an arc to look. */
+  /** The widest gap any two classes can need, their voltages counted: how far around an arc to look. */
   reach: number
 }
 
@@ -42,8 +42,7 @@ function boxOf(shapes: readonly Shape[]): Box {
 }
 
 export function guardPieces({ layout, rules, classOf }: GuardContext): GuardPieces {
-  const clearances = [rules.fabrication.minClearance, DEFAULT_CLASS.clearance, ...rules.classes.map((c) => c.clearance), ...rules.classClearance.map((c) => c.clearance)]
-  return { copper: copperPieces(layout, classOf), pads: padPieces(layout, classOf), reach: Math.max(...clearances) }
+  return { copper: copperPieces(layout, classOf), pads: padPieces(layout, classOf), reach: widestClearance(rules) }
 }
 
 /** The copper of a path of the track: one shape per segment, the track's width. */

@@ -145,6 +145,17 @@ describe("planStraighten", () => {
     expect(plan.summary).toBe("Straightened 2 corners on 1 track; 1 kept round: too close to GND")
   })
 
+  test("keeps a high-voltage corner round when the square corner would come nearer than its voltage gap", () => {
+    const hv = "netClasses:\n  hv:\n    voltage: 400\n    nets: [VBUS]\n"
+    const rounded = { ...L, points: planFillet(designOf({ tracks: [L], rulesYaml: hv }), { radius: 5 }).changes[0]?.points ?? [] }
+    // 1.0 mm from the square corner's copper, 3.07 mm from the arc's; 400 V needs 2.5 mm.
+    const gnd = pad("U1#1", pt(10.895, -0.895), { width: 0.2, height: 0.2, net: "net.B" })
+    const plan = planStraighten(designOf({ tracks: [rounded], pads: [gnd], rulesYaml: hv }))
+    expect(plan.changes).toEqual([])
+    expect(plan.summary).toBe("No corner was straightened; 1 kept round: too close to GND")
+    expect(planStraighten(designOf({ tracks: [rounded], pads: [gnd] })).summary).toBe("Straightened 1 corner on 1 track")
+  })
+
   test("keeps a corner round when copper of its net joins the arc and the square corner would leave it", () => {
     const onArc = via("v0001", pt(9.53, 0.47), { diameter: 0.4 })
     expect(planStraighten(designOf({ tracks: [roundedL()], vias: [onArc] })).summary).toBe("No corner was straightened; 1 kept round: joined on the arc")
