@@ -125,6 +125,31 @@ describe("cleaning up routed copper", () => {
     expectClean(files, cleaned)
   })
 
+  test("a 90° corner that cannot be cut short gets a 45° chamfer where one fits", () => {
+    const corner = (gap: number) => {
+      const made = pair(4)
+      const right = made.p2.x - gap
+      // fills the inside of the corner from x = -3 to `gap` short of it, so neither long 45° way is clear
+      const extra = [keepout((right - 3) / 2, (gap + 3.4) / 2, right + 3, 3.4 - gap)]
+      const { files, design, p1, p2, width, route } = pair(4, extra)
+      const points = [p1, { x: p2.x, y: p1.y }, p2]
+      const cleaned = cleanup(inputOf(design), [route({ net: "net.A", vias: [], tracks: [{ layer: "top", width, points }] })])
+      return { files, points, cleaned, out: cleaned[0]?.copper.tracks[0]?.points ?? [] }
+    }
+    const roomy = corner(0.6)
+    expect(roomy.out).toHaveLength(4)
+    expect(roomy.out[0]).toEqual(roomy.points[0])
+    expect(roomy.out.at(-1)).toEqual(roomy.points[2])
+    roomy.out.slice(1).forEach((p, i) => expect(octilinear(roomy.out[i] as Point, p)).toBe(true))
+    const [, a, b] = roomy.out as [Point, Point, Point]
+    expect(Math.abs(a.x - b.x)).toBeGreaterThan(0.2)
+    expect(Math.abs(Math.abs(a.x - b.x) - Math.abs(a.y - b.y))).toBeLessThan(1e-6)
+    expectClean(roomy.files, roomy.cleaned)
+    const tight = corner(0.2)
+    expect(tight.out).toEqual(tight.points)
+    expectClean(tight.files, tight.cleaned)
+  })
+
   test("the output is addTrack and addVia edits in one list, made by the router", () => {
     const { design, p1, p2, width, route } = pair()
     const rule = netRule(design.rules, design.circuit.nets, "net.A")

@@ -16,6 +16,7 @@ import { fastLineChecks, viaThickness } from "./fast-lines.js"
 import { pourCurrentChecks } from "./pour-current.js"
 import { protoPathChecks } from "../proto/checks.js"
 import { protoPartChecks } from "../proto/placement.js"
+import { trackAngleChecks } from "./track-angles.js"
 import { trackCurrentChecks } from "./track-current.js"
 import { withoutUnplacedPositions } from "./unplaced-parts.js"
 import { violation, type Violation } from "./violation.js"
@@ -77,6 +78,7 @@ export function checkDesign(
     ...copperNoteChecks(copperNotes, layout),
     ...fastLineChecks(circuit.nets, placed, rules, viaThickness(circuit.board?.thickness, rules)),
     ...trackCurrentChecks(circuit, placed, rules),
+    ...trackAngleChecks(placed, (net) => circuit.nets.find((one) => one.id === net)?.names[0] ?? net),
     ...pourCurrentChecks(circuit, placed, rules),
     ...protoPartChecks(placed),
     ...protoPathChecks(placed, (net) => circuit.nets.find((one) => one.id === net)?.names[0] ?? net),

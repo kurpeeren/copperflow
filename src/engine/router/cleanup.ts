@@ -12,9 +12,10 @@ import type { RoutedConnection } from "./route-board.js"
 
 /**
  * Cleanup after routing: track ends inside their pad snapped to its centre, vias removed where the same path fits on
- * one layer, points on a straight line dropped, and corners and staircases cut short by straight or 45° runs. Every
- * change is checked exactly against the board and the other routes (the check the grid stands in for) and is made
- * only when it is clear, so cleanup never creates a violation. A route's two ends stay where they are. The passes
+ * one layer, points on a straight line dropped, corners and staircases cut short by straight or 45° runs, and the
+ * right-angled corners left given a 45° chamfer where one fits. Every change is checked exactly against the board and
+ * the other routes (the check the grid stands in for) and is made only when it is clear, so cleanup never creates a
+ * violation. A route's two ends stay where they are. The passes
  * repeat until nothing changes, so cleaning a cleaned result changes nothing.
  */
 
@@ -87,6 +88,43 @@ function smoothed(check: Check, track: RoutedTrack): RoutedTrack {
   return { ...track, points }
 }
 
+const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y)
+
+/** Whether the corner at b between a and c is a right angle, both sides straight across, down or at 45°. */
+function squareCorner(a: Point, b: Point, c: Point): boolean {
+  if (!octilinear(a, b) || !octilinear(b, c)) return false
+  const dot = (a.x - b.x) * (c.x - b.x) + (a.y - b.y) * (c.y - b.y)
+  return Math.abs(dot) < EPS * distance(a, b) * distance(b, c)
+}
+
+/** The point `leg` mm from b toward a, on b's straight or 45° side; a 45° side's leg is measured along x and y. */
+function toward(b: Point, a: Point, leg: number): Point {
+  const [sx, sy] = [Math.sign(a.x - b.x), Math.sign(a.y - b.y)]
+  const step = sx !== 0 && sy !== 0 ? leg / Math.SQRT2 : leg
+  return { x: toNanometre(b.x + sx * step), y: toNanometre(b.y + sy * step) }
+}
+
+/**
+ * The two points that cut the right angle at b with a 45° chamfer: the longest leg that is clear, starting at half the
+ * shorter side (so a chamfer never meets the next corner's) and halved down to the track width; none when none fits.
+ */
+function chamferAt(check: Check, track: RoutedTrack, a: Point, b: Point, c: Point): Point[] | undefined {
+  if (!squareCorner(a, b, c)) return undefined
+  for (let leg = Math.min(distance(a, b), distance(b, c)) / 2; leg >= track.width - EPS; leg /= 2) {
+    const cut = [toward(b, a, leg), toward(b, c, leg)]
+    if (clear(check, track.layer, track.width, cut)) return cut
+  }
+  return undefined
+}
+
+/** The track with each right-angled corner the smoothing left cut by a 45° chamfer where one is clear. */
+function chamfered(check: Check, track: RoutedTrack): RoutedTrack {
+  const { points } = track
+  if (points.length < 3) return track
+  const middle = points.slice(1, -1).flatMap((b, i) => chamferAt(check, track, points[i] as Point, b, points[i + 2] as Point) ?? [b])
+  return { ...track, points: [points[0] as Point, ...middle, points.at(-1) as Point] }
+}
+
 /** The copper on one layer without its vias, when its ends are on that layer, not on a via, and the path is clear there. */
 function withoutVias(check: Check, copper: RoutedCopper): RoutedCopper {
   const [first, last] = [copper.tracks[0], copper.tracks.at(-1)]
@@ -125,10 +163,10 @@ function snapped(check: Check, copper: RoutedCopper, pads: readonly EndPad[]): R
   return { ...copper, tracks }
 }
 
-/** One route cleaned once: ends snapped, vias removed, then each track smoothed. */
+/** One route cleaned once: ends snapped, vias removed, then each track smoothed and its right angles chamfered. */
 function cleanedOnce(check: Check, copper: RoutedCopper, pads: readonly EndPad[]): RoutedCopper {
   const merged = withoutVias(check, snapped(check, copper, pads))
-  return { ...merged, tracks: merged.tracks.map((track) => smoothed(check, track)) }
+  return { ...merged, tracks: merged.tracks.map((track) => chamfered(check, smoothed(check, track))) }
 }
 
 const overlaps = (a: Obstacle["box"], b: Obstacle["box"]) => a.minX <= b.maxX && b.minX <= a.maxX && a.minY <= b.maxY && b.minY <= a.maxY
