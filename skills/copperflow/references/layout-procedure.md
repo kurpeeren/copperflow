@@ -72,7 +72,9 @@ https://www.protoexpress.com/blog/ipc-2221-circuit-board-design/. The class widt
 rounded up to 0.05 mm, so its own tracks never trip `track-current`. Up to about 0.87 A the formula
 asks for 0.25 mm or less, so the class routes at the 0.25 mm floor. 10 A is better carried in a pour,
 on both layers, or in thicker copper. The same page says IPC-2152 supersedes these charts; use it
-when the margin is small.
+when the margin is small. The width a class's `current` sets uses this outer-layer formula; on a
+4-layer board a power net routed on an inner layer needs about twice that width, so give its class a
+`trackWidth` or keep its tracks on the outer layers.
 
 Spacing for voltage, IPC-2221B Table 6-1, column B2 (external conductors, uncoated, sea level to
 3050 m), https://www.protoexpress.com/blog/ipc-2221-circuit-board-design/:
