@@ -69,6 +69,12 @@ describe("set_rules", () => {
     expect(existsSync(join(root, "rules.yaml"))).toBe(false)
   })
 
+  test("takes a class's voltage and says the gap it sets", async () => {
+    const result = await call("set_rules", { rules: { netClasses: { power: { nets: ["V5"], voltage: 60 } } } })
+    expect(result.isError, result.text).toBe(false)
+    expect(result.text).toContain("V5 is class power: 0.25 mm tracks, 0.2 mm clearance, at 60 V at least 0.6 mm from other nets")
+  })
+
   test("names the tracks narrower than their new class", async () => {
     const drawn = await call("route_track", { file: FILE, from: "R1.pin1", to: "R2.pin1" })
     expect(drawn.isError, drawn.text).toBe(false)

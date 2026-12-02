@@ -1,7 +1,8 @@
 import { diagnostic } from "../diagnostics.js"
 import type { Diagnostic, Net } from "../model.js"
 import { DEFAULT_CLASS } from "./profiles.js"
-import type { Rules } from "./schema.js"
+import type { NetClass, Rules } from "./schema.js"
+import { voltageSpacing } from "./voltage-spacing.js"
 
 /** A pattern with `*` (any run of characters) and `?` (one character), case-sensitive, over the whole name. */
 function patternRegExp(pattern: string): RegExp {
@@ -49,12 +50,35 @@ function unusedPatterns(rules: Rules, nets: readonly Net[]): Diagnostic[] {
   )
 }
 
-const clearanceOf = (rules: Rules, name: string): number => rules.classes.find((netClass) => netClass.name === name)?.clearance ?? DEFAULT_CLASS.clearance
+const classNamed = (rules: Rules, name: string): NetClass | undefined => rules.classes.find((netClass) => netClass.name === name)
+const clearanceOf = (rules: Rules, name: string): number => classNamed(rules, name)?.clearance ?? DEFAULT_CLASS.clearance
 
-/** The gap two classes' copper needs: the largest of their own clearances, their pair entry and the fabrication minimum. */
+/** The voltage between two classes' nets: the larger of the two classes' voltages, undefined when neither sets one. */
+function pairVoltage(rules: Rules, classA: string, classB: string): number | undefined {
+  const volts = [classNamed(rules, classA)?.voltage, classNamed(rules, classB)?.voltage].filter((v): v is number => v !== undefined)
+  return volts.length === 0 ? undefined : Math.max(...volts)
+}
+
+/** The gap the voltage between two classes needs (IPC-2221B), 0 when neither sets a voltage. */
+function voltageClearance(rules: Rules, classA: string, classB: string): number {
+  const volts = pairVoltage(rules, classA, classB)
+  return volts === undefined ? 0 : voltageSpacing(volts)
+}
+
+/**
+ * The gap two classes' copper needs: the largest of their own clearances, their pair entry, the spacing the larger of
+ * their voltages needs and the fabrication minimum. The router, the copper and pad checks, the pours and route_track
+ * all take it from here.
+ */
 export function requiredClearance(rules: Rules, classA: string, classB: string): number {
   const pair = rules.classClearance
     .filter((entry) => (entry.a === classA && entry.b === classB) || (entry.a === classB && entry.b === classA))
     .map((entry) => entry.clearance)
-  return Math.max(clearanceOf(rules, classA), clearanceOf(rules, classB), rules.fabrication.minClearance, ...pair)
+  return Math.max(clearanceOf(rules, classA), clearanceOf(rules, classB), rules.fabrication.minClearance, voltageClearance(rules, classA, classB), ...pair)
+}
+
+/** " at 60 V" when the voltage between the two classes sets the gap `required`, for a message; else "". */
+export function voltageWords(rules: Rules, classA: string, classB: string, required: number): string {
+  const volts = pairVoltage(rules, classA, classB)
+  return volts !== undefined && voltageSpacing(volts) >= required ? ` at ${volts} V` : ""
 }

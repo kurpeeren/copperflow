@@ -51,6 +51,11 @@ export interface NetClass {
   patterns: string[]
   /** The current its nets carry, in amperes: the track-current and pour-current checks size their tracks and pours for it. */
   current?: number
+  /**
+   * The peak voltage, in volts, between its nets and other nets: their copper keeps at least the IPC-2221B spacing for
+   * it (voltage-spacing.ts), the larger voltage of two classes counting.
+   */
+  voltage?: number
   /** Single-line impedance, in ohm. */
   impedance?: number
   /** The pairs of this class. */
@@ -139,6 +144,7 @@ const NetClassSchema = z
     via: z.object({ drill: length.optional(), diameter: length.optional() }).strict().optional(),
     nets: z.array(z.string().min(1)),
     current: z.number().positive("a current above 0, in amperes, such as 2").finite().optional(),
+    voltage: z.number().positive("a voltage above 0, in volts, such as 48").finite().optional(),
     impedance: z.number().min(10, "an impedance from 10 to 200 ohm").max(200, "an impedance from 10 to 200 ohm").optional(),
     differentialImpedance: z.number().min(20, "a differential impedance from 20 to 300 ohm").max(300, "a differential impedance from 20 to 300 ohm").optional(),
     pair: z.union([z.literal("by-name"), z.array(z.tuple([z.string().min(1), z.string().min(1)]))]).optional(),

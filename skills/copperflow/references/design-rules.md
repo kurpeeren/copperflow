@@ -100,6 +100,7 @@ netClasses:
     clearance: 0.3
     via: { drill: 0.4, diameter: 0.8 }
     current: 1.4             # amperes its nets carry; optional, for the track- and pour-current checks
+    voltage: 48              # peak volts to other nets; optional, sets a minimum clearance (IPC-2221B)
     nets: [GND, VBUS, "V*"]  # net names or patterns with * and ?
   field:
     nets: ["IN*", V24]
@@ -141,6 +142,13 @@ globalNets: [GND, V24, V3_3]
 - `current` is the current a class's nets carry, in amperes. It does not change the router's width:
   the `track-current` and `pour-current` warnings compare the tracks and pours with the width that
   current needs (see "Trace width for current"). Set `trackWidth` to that width yourself.
+- `voltage` is the peak voltage, in volts (a number), between a class's nets and other nets. Its copper
+  then keeps at least the IPC-2221B spacing for external uncoated conductors at sea level (Table 6-1,
+  column B2) from other nets' copper: 0–30 V 0.1 mm, 31–150 V 0.6 mm, 151–300 V 1.25 mm, 301–500 V
+  2.5 mm, above 500 V 0.005 mm per volt (a voltage above a row's top is in the next row). Between two
+  classes the larger voltage counts. Source:
+  https://www.protoexpress.com/blog/ipc-2221-circuit-board-design/. It is clearance through air only:
+  mains needs creepage too, from the product's own safety standard (slots, wider gaps).
 - Patterns are case-sensitive and match a net's names. `*` alone matches every net, named or not.
   An unnamed net is in no class otherwise.
 - A pattern that starts with `*` must be quoted (`"*GND"`): unquoted, YAML reads it as an alias.
@@ -148,7 +156,8 @@ globalNets: [GND, V24, V3_3]
   A pattern that matches no net is a `rules` warning. A problem in the file itself (a bad key, a bad
   length, invalid YAML) is a `rules` error with the file and line, and the default rules then apply.
 - Two classes need the largest of their own clearances, their `classClearance` entry (in either
-  order) and the profile's `minClearance`.
+  order), the spacing the larger of their voltages needs and the profile's `minClearance`. The
+  router, `route_track`, the pours and the clearance checks all keep this one gap.
 - `globalNets` lists nets that are supplied from outside the circuit, such as ground and supply rails. The
   `no-power-source` check treats a net with one of these names as having a source.
 - Fabrication: start from a profile, then override single fields under `fabrication`. Without
@@ -238,7 +247,7 @@ position. Anything a check cannot evaluate is reported as `unchecked`, never sil
 | `crystal-pads` | error | A crystal on a four-pad footprint has its second end on pin2 (its lid) and nothing on pin3: the crystal would be open on every board. |
 | `case-size` | warning | An electrolytic capacitor's capacitance and `voltageRating` are made in a larger or smaller can (in a general-purpose series' table) than its radial footprint is for. |
 | `lead-spacing` | warning | A radial electrolytic footprint's lead spacing is not the one makers set for its can diameter (5 mm: 2, 6.3: 2.5, 8: 3.5, 10 and 12.5: 5, 16 and 18: 7.5, 20 and 22: 10, 25: 12.5). |
-| `clearance` | error | Copper of two pads of different nets is closer than the larger clearance of their classes. |
+| `clearance` | error | Copper of two pads of different nets is closer than the gap their classes need (clearance, `classClearance`, `voltage`). |
 | `board-edge` | error | A pad or its hole is closer to the board edge than `boardEdgeClearance`, or outside the board. |
 | `drill-size` | error | A drill is below `minDrill`. |
 | `annular-ring` | error | The copper ring around a drill is below `minAnnularRing`. |

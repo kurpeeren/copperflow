@@ -2,7 +2,7 @@ import { usableOutline } from "../board.js"
 import type { Board, Point } from "../model.js"
 import { naturalCompare } from "../order.js"
 import type { PcbLayout, WorldPad } from "../pcb.js"
-import { requiredClearance } from "../rules/classes.js"
+import { requiredClearance, voltageWords } from "../rules/classes.js"
 import { DEFAULT_CLASS } from "../rules/profiles.js"
 import type { Rules } from "../rules/schema.js"
 import { bounds, closestPoints, drillShape, padShape, pointInPolygon, shapeDistance, shapeToSegmentDistance, type Shape } from "./geometry.js"
@@ -133,7 +133,7 @@ function clearance(a: CheckedPad, b: CheckedPad, rules: Rules): Violation | unde
   const required = requiredClearance(rules, a.className, b.className)
   const distance = shapeDistance(a.copper, b.copper)
   if (!breaksMinimum(distance, required)) return undefined
-  const message = `${a.pad.id} and ${b.pad.id} are ${gap(distance)}; ${classPair(a.className, b.className)} needs ${mm(required)} mm`
+  const message = `${a.pad.id} and ${b.pad.id} are ${gap(distance)}; ${classPair(a.className, b.className)}${voltageWords(rules, a.className, b.className, required)} needs ${mm(required)} mm`
   return violation("clearance", "error", message, [a.pad.id, b.pad.id], "pcb", midpoint(closestPoints(a.copper, b.copper)))
 }
 

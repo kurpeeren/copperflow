@@ -76,6 +76,13 @@ describe("rasterising the board for one net", () => {
     expect(trackBlocker(grid, 1, 0, 0)).toBeUndefined()
   })
 
+  test("a class's voltage widens the gap the router keeps from its copper", () => {
+    const hv = withClass({ voltage: 60 })
+    const wide = rasterise(layoutOf([pad("B#1", 0, 0, "net.B"), pad("A#1", -3, 0, "net.A")]), hv, (net) => (net === "net.B" ? "fine" : "default"), RULE)
+    expect(trackBlocker(wide, 0, 1, 0)).toBe("B#1")
+    expect(trackBlocker(wide, 0, 1.25, 0)).toBeUndefined()
+  })
+
   test("vias keep the gap plus their radius, from pads of every layer", () => {
     expect(viaBlocker(grid, 1, 0)).toBe("B#1")
     expect(viaBlocker(grid, 1.25, 0)).toBeUndefined()

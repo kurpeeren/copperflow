@@ -10,7 +10,8 @@ import type { Design } from "../engine/design.js"
 import { netClasses } from "../engine/rules/classes.js"
 import { loadRules, RULES_PATH } from "../engine/rules/load.js"
 import { DEFAULT_CLASS } from "../engine/rules/profiles.js"
-import type { Rules } from "../engine/rules/schema.js"
+import type { NetClass, Rules } from "../engine/rules/schema.js"
+import { voltageSpacing } from "../engine/rules/voltage-spacing.js"
 import { resolve } from "node:path"
 import { buildOf, type Ports } from "./copper-tools.js"
 
@@ -20,7 +21,7 @@ export const setRulesInput = {
 }
 
 export const SET_RULES_DESCRIPTION =
-  'Change rules.yaml as ONE change, merged into it: netClasses (trackWidth, clearance, via), fabrication (profile "jlcpcb-4layer", minimums, placementRotations). A bad value is refused with the reason. The answer says what it means for the board.'
+  'Change rules.yaml as ONE change, merged into it: netClasses (trackWidth, clearance, via, voltage), fabrication (profile "jlcpcb-4layer", minimums, placementRotations). A bad value is refused with the reason. The answer says what it means for the board.'
 
 const mm = (v: number) => String(Math.round(v * 1000) / 1000)
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`
@@ -42,13 +43,16 @@ export async function rulesLine(root: string): Promise<string> {
   return errors.length === 0 ? line : `${line} (defaults: ${RULES_PATH} has ${plural(errors.length, "error")}: ${errors[0]?.message})`
 }
 
+/** ", at 60 V at least 0.6 mm from other nets" for a class with a voltage; else "". */
+const voltageNote = (one: NetClass): string => (one.voltage === undefined ? "" : `, at ${one.voltage} V at least ${mm(voltageSpacing(one.voltage))} mm from other nets`)
+
 /** What the rules mean for a built board: each class's nets, tracks narrower than their class, a layer mismatch. */
 export function effectLines(design: Design): string[] {
   const { byNet } = netClasses(design.rules, design.circuit.nets)
   const lines = design.rules.classes.flatMap((one) => {
     const nets = design.circuit.nets.filter((net) => byNet.get(net.id) === one.name).map((net) => netName(net.id))
     const narrow = design.pcb.tracks.filter((track) => track.net !== undefined && byNet.get(track.net) === one.name && track.width < one.trackWidth - 1e-6)
-    const head = nets.length === 0 ? `Class ${one.name} matches no net yet` : `${nets.join(", ")} ${nets.length === 1 ? "is" : "are"} class ${one.name}: ${mm(one.trackWidth)} mm tracks, ${mm(one.clearance)} mm clearance`
+    const head = nets.length === 0 ? `Class ${one.name} matches no net yet` : `${nets.join(", ")} ${nets.length === 1 ? "is" : "are"} class ${one.name}: ${mm(one.trackWidth)} mm tracks, ${mm(one.clearance)} mm clearance${voltageNote(one)}`
     if (narrow.length === 0) return [head]
     const which = [...new Set(narrow.map((track) => netName(track.net as string)))].join(", ")
     return [`${head}; ${plural(narrow.length, "existing track")} ${narrow.length === 1 ? "is" : "are"} narrower: remove their router copper (remove_copper { nets }) and autoroute ${which}`]

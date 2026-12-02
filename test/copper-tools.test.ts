@@ -165,6 +165,14 @@ describe("route_track", () => {
     expect(text).toMatch(/^Segment 2 .* is 0\.250 mm from GND \(pad C1#2\), but power needs 0\.300 mm\. Nothing was written\.$/)
   })
 
+  test("keeps the IPC-2221B gap a class's voltage sets", async () => {
+    const rules = await readFile(join(root, "rules.yaml"), "utf8")
+    await writeFile(join(root, "rules.yaml"), rules.replace("clearance: 0.2", "clearance: 0.2\n    voltage: 60"))
+    const { text, isError } = await route("VBUS", [pt(-2.275, 0), pt(-2.275, 0.925), pt(-0.725, 0.925)])
+    expect(isError).toBe(true)
+    expect(text).toMatch(/^Segment 2 .* is 0\.250 mm from GND \(pad C1#2\), but power at 60 V needs 0\.600 mm\. Nothing was written\.$/)
+  })
+
   test("names the copper violations the change introduced", async () => {
     // Thinner than the power class's 0.4 mm: route_track draws it and reports it.
     const { text } = await route("VBUS", [pt(-2.275, 0), pt(-2.275, -3)], { width: 0.2 })

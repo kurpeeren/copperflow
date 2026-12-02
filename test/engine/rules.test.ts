@@ -184,6 +184,47 @@ describe("net classes", () => {
   })
 })
 
+describe("voltage", () => {
+  test("a class reads its voltage in volts", () => {
+    const { rules, diagnostics } = load("netClasses:\n  mains:\n    voltage: 325\n    nets: [L]\n")
+    expect(diagnostics).toEqual([])
+    expect(rules.classes[0]?.voltage).toBe(325)
+  })
+
+  test("a voltage that is not a number above 0 is a rules error", () => {
+    expect(load("netClasses:\n  mains:\n    voltage: -5\n    nets: [L]\n").diagnostics[0]?.message).toContain("voltage")
+    expect(load("netClasses:\n  mains:\n    voltage: 230V\n    nets: [L]\n").diagnostics[0]?.severity).toBe("error")
+  })
+
+  const rules = load(
+    [
+      "netClasses:",
+      "  field: { voltage: 60, nets: [V60] }",
+      "  logic: { voltage: 24, nets: [V24] }",
+      "  mains: { voltage: 400, nets: [L] }",
+      "  wide: { clearance: 3, voltage: 60, nets: [W] }",
+      "  paired: { nets: [P] }",
+      "classClearance:",
+      "  - [paired, mains, 1]",
+      "",
+    ].join("\n"),
+  ).rules
+
+  test("the gap is at least the IPC-2221B spacing for the larger voltage of the two classes", () => {
+    expect(requiredClearance(rules, "field", "default")).toBe(0.6)
+    expect(requiredClearance(rules, "default", "field")).toBe(0.6)
+    expect(requiredClearance(rules, "logic", "default")).toBe(0.2)
+    expect(requiredClearance(rules, "logic", "mains")).toBe(2.5)
+    expect(requiredClearance(rules, "default", "default")).toBe(0.2)
+  })
+
+  test("a larger class clearance or pair entry still wins", () => {
+    expect(requiredClearance(rules, "wide", "default")).toBe(3)
+    expect(requiredClearance(rules, "paired", "mains")).toBe(2.5)
+    expect(requiredClearance(rules, "paired", "default")).toBe(0.2)
+  })
+})
+
 describe("rules in a build", () => {
   const files = {
     "main.circuit.tsx": BOARD,

@@ -2,7 +2,7 @@ import { COPPER_LAYERS, type CopperLayer } from "../../core/layout-file.js"
 import { copperTouches } from "../copper.js"
 import type { Point } from "../model.js"
 import { naturalCompare } from "../order.js"
-import { requiredClearance } from "../rules/classes.js"
+import { requiredClearance, voltageWords } from "../rules/classes.js"
 import type { Rules } from "../rules/schema.js"
 import { isDrawingNet, type CopperPiece } from "./copper-pieces.js"
 import { bounds, closestPoints, shapeDistance, type Shape } from "./geometry.js"
@@ -100,7 +100,7 @@ function pairName(rules: Rules, a: string, b: string): string {
 /** What sets the gap: the classes (their clearances and their pair entry), or the fabrication minimum when it is larger. */
 export function ruleText(rules: Rules, a: string, b: string, required: number): string {
   const byClasses = requiredClearance({ ...rules, fabrication: { ...rules.fabrication, minClearance: 0 } }, a, b)
-  return byClasses < required ? `the fabrication minimum is ${mm(required)} mm` : `${pairName(rules, a, b)} needs ${mm(required)} mm`
+  return byClasses < required ? `the fabrication minimum is ${mm(required)} mm` : `${pairName(rules, a, b)}${voltageWords(rules, a, b, required)} needs ${mm(required)} mm`
 }
 
 /** Whether the piece carries a net of the circuit (not a drawing's private one). */

@@ -154,6 +154,7 @@ function resolveClass(name: string, written: NonNullable<RulesFile["netClasses"]
     via: { drill: written.via?.drill ?? DEFAULT_CLASS.via.drill, diameter: written.via?.diameter ?? DEFAULT_CLASS.via.diameter },
     patterns: written.nets,
     ...(written.current === undefined ? {} : { current: written.current }),
+    ...(written.voltage === undefined ? {} : { voltage: written.voltage }),
     ...fastKeys(written),
   }
 }

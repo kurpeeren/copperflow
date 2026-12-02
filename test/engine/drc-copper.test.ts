@@ -239,6 +239,21 @@ describe("class clearances", () => {
   })
 })
 
+describe("voltage", () => {
+  const rules = loadRules({ "rules.yaml": "netClasses:\n  field:\n    voltage: 60\n    nets: [A]\n" }).rules
+  const classOf = (net: string | undefined) => (net === "net.A" ? "field" : "default")
+
+  test("a class's voltage widens the gap to the IPC-2221B spacing, and the message names the voltage", () => {
+    const found = run({ tracks: [BASE, across(0.75)] }, rules, classOf)
+    expect(coded(found, "copper-clearance").map((v) => v.message)).toEqual(["t0001 and t0002 are 0.500 mm apart; field–default at 60 V needs 0.600 mm"])
+  })
+
+  test("without the voltage the same tracks pass", () => {
+    const found = run({ tracks: [BASE, across(0.75)] }, RULES, asDefault)
+    expect(ids(found, "copper-clearance")).toEqual([])
+  })
+})
+
 describe("track width", () => {
   test("a track narrower than its class width is an error at its first point", () => {
     const found = run({ tracks: [track("t0001", [{ x: 1, y: 2 }, { x: 3, y: 2 }], { width: 0.15 })] })

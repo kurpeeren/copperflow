@@ -166,6 +166,13 @@ ${NETS_A_B}`
     expect(found.map((v) => v.message)).toEqual(["R1#2 and R2#1 are 0.250 mm apart; power–default needs 0.300 mm"])
   })
 
+  test("a class's voltage widens the gap between pads, and the message names the voltage", () => {
+    const rules = "netClasses:\n  power:\n    voltage: 60\n    nets: [GND]\n"
+    const traces = `<trace from="R1.pin2" to="net.GND" />\n<trace from="R2.pin1" to="net.SIG" />`
+    const found = coded(check(design(pair(2.95, traces), { "rules.yaml": rules })), "clearance")
+    expect(found.map((v) => v.message)).toEqual(["R1#2 and R2#1 are 0.500 mm apart; power–default at 60 V needs 0.600 mm"])
+  })
+
   test("a pad without a net near a power pad needs the power clearance", () => {
     const rules = "netClasses:\n  power:\n    clearance: 0.3\n    nets: [GND]\n"
     const found = coded(check(design(pair(2.7, `<trace from="R1.pin2" to="net.GND" />`), { "rules.yaml": rules })), "clearance")
