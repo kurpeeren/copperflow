@@ -131,7 +131,8 @@ Route by hand only what the router reports: `route_track` by reference,
 (tracks and vias) or is refused naming what is in the way; with `via: [{ x, y }, …]` it draws
 one track from pad centre through those corners to pad centre, on the pads' layer (or `layer`).
 `route_track` with `net`, `layer` and `points` draws a track by coordinates (starting on a pad,
-track or via of that net). `route_track` `{ file, at, net? }` adds a via and `remove_copper` removes, and round track corners with
+track or via of that net); it is refused, naming the gap, when a segment comes nearer another net's
+copper than the clearance the copper-clearance check needs for the two nets. `route_track` `{ file, at, net? }` adds a via and `remove_copper` removes, and round track corners with
 `fillet_tracks` (`square: true` squares them again); each is one history entry, and the
 answer lists the copper violations the change introduced. Or move parts and run `autoroute`
 again; `remove_copper` with `nets` or `all: true` takes back the router's copper and never hand-drawn

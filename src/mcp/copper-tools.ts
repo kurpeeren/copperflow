@@ -3,13 +3,19 @@ import { applyLayoutEdits, resolveCircuit, type LayoutEdit } from "../core/index
 import { buildWith, type DesignSource } from "../core/design-source.js"
 import { boardCopperLayers, type CopperLayer } from "../core/layout-file.js"
 import { segmentRemoval } from "../core/track-split.js"
+import { ruleText } from "../engine/checks/copper-clearance.js"
 import { copperPieces, padPieces, type CopperPiece } from "../engine/checks/copper-pieces.js"
-import type { Shape } from "../engine/checks/geometry.js"
+import { mm } from "../engine/checks/copper-violation.js"
+import { shapeDistance, type Shape } from "../engine/checks/geometry.js"
+import { breaksMinimum } from "../engine/checks/limits.js"
 import { copperTouches, trackLength } from "../engine/copper.js"
 import type { Design } from "../engine/design.js"
 import type { Net, Point } from "../engine/model.js"
 import { padPlace } from "../engine/pad-text.js"
 import { cornersOf, endsByRef, searchedEdits, sharedLayer } from "./route-by-ref.js"
+import { classLookup } from "../engine/router/connect.js"
+import { requiredClearance } from "../engine/rules/classes.js"
+import type { Rules } from "../engine/rules/schema.js"
 import { defaultVia, trackWidth, viaSize } from "../engine/rules/track-defaults.js"
 import { introducedLines } from "./copper-summary.js"
 import { copperAt, findNet, netLabel, type CopperHit } from "./copper-under.js"
@@ -52,7 +58,7 @@ export const removeCopperInput = {
 }
 
 export const ROUTE_TRACK_DESCRIPTION =
-  "Copper track (not a schematic trace): draw one of a net by hand as ONE change: corners on one layer, or from and to pads. It starts on the net's copper, not a locked part's pad, and touches no other net. The answer lists copper violations. For what autoroute could not route."
+  "Copper track (not a schematic trace): draw one of a net by hand as ONE change: corners on one layer, or from and to pads. It starts on the net's copper, not a locked part's pad, and keeps the clearance from other nets. The answer lists copper violations. For what autoroute could not route."
 
 export interface Ports {
   root: string
@@ -118,23 +124,47 @@ function checkPoints(design: Design, netId: string, onLayer: CopperLayer, points
   }
 }
 
-/** The other nets' copper (and copper on no net) on the layer: pads, tracks and vias as the copper checks measure them. */
+/** The other nets' copper (and copper on no net) on the layer: pads, tracks, vias and drawings as the copper checks measure them, each in its class. */
 function foreignCopper(design: Design, netId: string, onLayer: CopperLayer): CopperPiece[] {
-  const anyClass = () => ""
-  return [...padPieces(design.pcb, anyClass), ...copperPieces(design.pcb, anyClass)].filter((piece) => piece.net !== netId && piece.layers.includes(onLayer))
+  const classOf = classLookup(design.rules, design.circuit.nets)
+  return [...padPieces(design.pcb, classOf), ...copperPieces(design.pcb, classOf)].filter((piece) => piece.net !== netId && piece.layers.includes(onLayer))
 }
 
-/** Refuses a segment whose copper (the centre line grown by half the width) touches another net's copper. */
-function checkSegments(design: Design, netId: string, onLayer: CopperLayer, points: readonly Point[], width: number, netName: string): void {
-  const others = foreignCopper(design, netId, onLayer)
+/** The other copper nearer the segment than the clearance its pair of classes needs, with the gap measured and needed. */
+interface TooNear {
+  piece: CopperPiece
+  distance: number
+  required: number
+}
+
+function nearestBreach(rules: Rules, segment: Shape, className: string, others: readonly CopperPiece[]): TooNear | undefined {
+  const breaches = others.flatMap((piece) => {
+    const distance = Math.min(...piece.shapes.map((shape) => shapeDistance(segment, shape)))
+    const required = requiredClearance(rules, className, piece.className)
+    return breaksMinimum(distance, required) ? [{ piece, distance, required }] : []
+  })
+  return breaches.reduce<TooNear | undefined>((best, next) => (best === undefined || next.distance < best.distance ? next : best), undefined)
+}
+
+/**
+ * Refuses a segment whose copper (the centre line grown by half the width) touches another net's copper, or comes
+ * nearer it than the clearance the copper-clearance check needs for the two nets' classes. Pours are not measured:
+ * their fills are made again around the new track.
+ */
+function checkSegments(design: Design, net: Net, onLayer: CopperLayer, points: readonly Point[], width: number): void {
+  const others = foreignCopper(design, net.id, onLayer)
+  const className = classLookup(design.rules, design.circuit.nets)(net.id)
   for (let i = 1; i < points.length; i++) {
     const [a, b] = [points[i - 1] as Point, points[i] as Point]
     const segment: Shape = { core: [a, b], radius: width / 2 }
-    const hit = others.find((piece) => piece.shapes.some((shape) => copperTouches(segment, shape)))
-    if (hit) {
-      const what = `${netLabel(design.circuit.nets, hit.net)} (${hit.kind} ${hit.id})`
-      throw new Error(`Segment ${i} ${at(a)}–${at(b)} crosses ${what}, but the track is on ${netName}. Nothing was written.`)
+    const near = nearestBreach(design.rules, segment, className, others)
+    if (near === undefined) continue
+    const what = `${netLabel(design.circuit.nets, near.piece.net)} (${near.piece.kind} ${near.piece.id})`
+    const named = `Segment ${i} ${at(a)}–${at(b)}`
+    if (near.piece.shapes.some((shape) => copperTouches(segment, shape))) {
+      throw new Error(`${named} crosses ${what}, but the track is on ${nameOf(net)}. Nothing was written.`)
     }
+    throw new Error(`${named} is ${mm(near.distance)} mm from ${what}, but ${ruleText(design.rules, className, near.piece.className, near.required)}. Nothing was written.`)
   }
 }
 
@@ -165,7 +195,7 @@ function drawTrack(ports: Ports, design: Design, file: string, net: Net, onLayer
   checkLayers(design, [onLayer])
   checkPoints(design, net.id, onLayer, points, nameOf(net))
   const width = asked ?? trackWidth(design.rules, net)
-  checkSegments(design, net.id, onLayer, points, width, nameOf(net))
+  checkSegments(design, net, onLayer, points, width)
   const edit: LayoutEdit = { kind: "addTrack", net: nameOf(net), layer: onLayer, width, points }
   const segments = points.length - 1
   const line = () => `routed ${nameOf(net)} on ${onLayer}, ${segments} segment${segments === 1 ? "" : "s"}, ${trackLength(points).toFixed(1)} mm`

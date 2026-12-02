@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest"
-import { cp, mkdtemp, readFile } from "node:fs/promises"
+import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises"
 import { existsSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url"
 import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
 import { lockParts } from "../src/core/annotations.js"
-import { listEntries } from "../src/core/index.js"
+import { applyLayoutEdits, listEntries } from "../src/core/index.js"
 import { loadCircuit, resolveCircuit, updateAnnotations } from "../src/core/workspace.js"
 import { buildDesign } from "../src/engine/design.js"
 import { ENGINE_FILES } from "../src/engine/engine.js"
@@ -42,6 +42,10 @@ const layoutRecords = async () =>
     .split("\n")
     .filter(Boolean)
     .map((line) => JSON.parse(line))
+
+/** A VBUS track 0.1 mm from the GND pad of C1, drawn as the Studio's track tool draws it: route_track refuses it. */
+const drawTooNear = () =>
+  applyLayoutEdits(root, FILE, [{ kind: "addTrack", net: "VBUS", layer: "top", width: 0.25, points: [pt(-2.275, 0), pt(-2.275, 0.7), pt(-0.725, 0.7)] }], { author: "human" })
 
 async function lockC1() {
   const { model } = await loadCircuit(root, FILE)
@@ -139,10 +143,32 @@ describe("route_track", () => {
     expect(await entries()).toBe(before)
   })
 
+  test("is refused when a segment comes nearer another net's pad than the clearance, naming the gap and the rule", async () => {
+    // The GND pad of C1 has its top edge at y 0.475; a 0.4 mm track centred at y 0.725 leaves 0.05 mm.
+    const before = await entries()
+    const { text, isError } = await route("VBUS", [pt(-2.275, 0), pt(-2.275, 0.725), pt(-0.725, 0.725)])
+    expect(isError).toBe(true)
+    expect(text).toMatch(/^Segment 2 \(-2\.275, 0\.725\)–\(-0\.725, 0\.725\) is 0\.050 mm from GND \(pad C1#2\), but power needs 0\.200 mm\. Nothing was written\.$/)
+    expect(await entries()).toBe(before)
+  })
+
+  test("is accepted when the segment keeps the clearance", async () => {
+    const { isError } = await route("VBUS", [pt(-2.275, 0), pt(-2.275, 0.925), pt(-0.725, 0.925)])
+    expect(isError).toBe(false)
+  })
+
+  test("keeps the gap a classClearance pair entry sets", async () => {
+    const rules = await readFile(join(root, "rules.yaml"), "utf8")
+    await writeFile(join(root, "rules.yaml"), `${rules}classClearance:\n  - [power, power, 0.3]\n`)
+    const { text, isError } = await route("VBUS", [pt(-2.275, 0), pt(-2.275, 0.925), pt(-0.725, 0.925)])
+    expect(isError).toBe(true)
+    expect(text).toMatch(/^Segment 2 .* is 0\.250 mm from GND \(pad C1#2\), but power needs 0\.300 mm\. Nothing was written\.$/)
+  })
+
   test("names the copper violations the change introduced", async () => {
-    // Runs 0.225 mm above the GND pad of C1, whose top edge is at y 0.475.
-    const { text } = await route("VBUS", [pt(-2.275, 0), pt(-2.275, 0.7), pt(-0.725, 0.7)], { width: 0.25 })
-    expect(text).toMatch(/copper-clearance/)
+    // Thinner than the power class's 0.4 mm: route_track draws it and reports it.
+    const { text } = await route("VBUS", [pt(-2.275, 0), pt(-2.275, -3)], { width: 0.2 })
+    expect(text).toMatch(/track-width/)
   })
 
   test("says nothing about violations when it introduced none", async () => {
@@ -300,7 +326,7 @@ describe("circuit_summary view copper", () => {
   })
 
   test("counts violations by rule on one line", async () => {
-    await route("VBUS", [pt(-2.275, 0), pt(-2.275, 0.7), pt(-0.725, 0.7)])
+    await drawTooNear()
     const { text } = await call("circuit_summary", { file: FILE, view: "copper" })
     expect(text).toMatch(/Copper violations: \d+ \(.*copper-clearance \d+/)
   })
@@ -322,7 +348,7 @@ describe("circuit_summary view copper", () => {
 
 describe("check_circuit copper filter", () => {
   test("shows only copper findings, and the unrouted connections with their pads' positions", async () => {
-    await route("VBUS", [pt(-2.275, 0), pt(-2.275, 0.7), pt(-0.725, 0.7)])
+    await drawTooNear()
     const { text } = await call("check_circuit", { file: FILE, filter: "copper" })
     const lines = text.split("\n")
     expect(lines[0]).toContain("filter: copper")
