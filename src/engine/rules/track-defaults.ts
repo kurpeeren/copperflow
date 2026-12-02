@@ -27,12 +27,13 @@ export const CURRENT_WIDTH_STEP = 0.05
 /**
  * The width in mm a class that gives its current and no trackWidth routes with: the IPC-2221 width for that current on
  * an outer layer with a 10 °C rise in the board's copper (1 oz when the profile gives none), the formula the
- * track-current check uses, rounded up to 0.05 mm and never below the fabrication minimum.
+ * track-current check uses, rounded up to 0.05 mm. A net given a current is a power net, so it never routes thinner
+ * than the default class's width (an ordinary signal), nor below the fabrication minimum.
  */
 export function widthForClassCurrent(amps: number, fabrication: FabricationProfile): number {
   const need = widthForCurrent(amps, fabrication.copperThickness ?? ONE_OUNCE, "outer")
   const steps = Math.ceil(toNanometre(need / CURRENT_WIDTH_STEP))
-  return Math.max(toNanometre(steps * CURRENT_WIDTH_STEP), fabrication.minTrackWidth)
+  return Math.max(toNanometre(steps * CURRENT_WIDTH_STEP), DEFAULT_CLASS.trackWidth, fabrication.minTrackWidth)
 }
 
 function ringSafe(rules: Rules, via: ViaSize): ViaSize {

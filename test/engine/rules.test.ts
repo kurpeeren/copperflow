@@ -241,9 +241,14 @@ describe("width from current", () => {
     expect(widthOf("fabrication:\n  copperThickness: 0.07\nnetClasses:\n  power:\n    current: 3\n    nets: [VIN]\n")).toBe(0.7)
   })
 
-  test("a small current never goes below the fabrication minimum", () => {
-    expect(widthOf("netClasses:\n  power:\n    current: 0.01\n    nets: [VIN]\n")).toBe(0.1)
-    expect(widthOf("fabrication:\n  minTrackWidth: 0.2\nnetClasses:\n  power:\n    current: 0.01\n    nets: [VIN]\n")).toBe(0.2)
+  test("a small current never goes below the default class width: a net with a current is a power net", () => {
+    // 0.5 A needs about 0.12 mm, 0.01 A almost nothing: both route at least as wide as an ordinary signal
+    expect(widthOf("netClasses:\n  power:\n    current: 0.5\n    nets: [VIN]\n")).toBe(DEFAULT_CLASS.trackWidth)
+    expect(widthOf("netClasses:\n  power:\n    current: 0.01\n    nets: [VIN]\n")).toBe(DEFAULT_CLASS.trackWidth)
+  })
+
+  test("a fabrication minimum above the default class width still wins", () => {
+    expect(widthOf("fabrication:\n  minTrackWidth: 0.3\nnetClasses:\n  power:\n    current: 0.5\n    nets: [VIN]\n")).toBe(0.3)
   })
 
   test("a written trackWidth wins over the current", () => {

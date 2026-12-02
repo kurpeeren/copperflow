@@ -141,8 +141,9 @@ globalNets: [GND, V24, V3_3]
   0.3 mm and diameter 0.6 mm. These are copperflow's own conservative choice, above the profile minimums.
 - `current` is the current a class's nets carry, in amperes. A class with a `current` and no
   `trackWidth` routes at the IPC-2221 width for it (outer layer, 10 °C rise, the profile's copper,
-  1 oz when it gives none; see "Trace width for current"), rounded up to 0.05 mm and never below the
-  fabrication minimum: 1 A 0.35 mm, 3 A 1.4 mm, 5 A 2.8 mm in 1 oz. The router, `route_track` and the
+  1 oz when it gives none; see "Trace width for current"), rounded up to 0.05 mm. A net given a current
+  is a power net, so it never routes thinner than the default class's 0.25 mm (nor below the fabrication
+  minimum): 0.5 A 0.25 mm, 1 A 0.35 mm, 3 A 1.4 mm, 5 A 2.8 mm in 1 oz. The router, `route_track` and the
   Studio's track tool all use that width. A written `trackWidth` wins; the `track-current` and
   `pour-current` warnings still compare the tracks and pours with the width the current needs.
 - The autorouter routes power nets first: those whose class is wider than the default class or gives
