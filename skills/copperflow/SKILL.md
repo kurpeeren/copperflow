@@ -105,7 +105,7 @@ means, `replace`, refused pins and the export's warnings are in
 6. **Ask the person before the PCB.** Stop here. Run `check_circuit` and fix its errors, then
    summarise the blocks and the parts chosen (and which are unverified) and ask whether to go on
    to the board. Wait for a yes; `note_decision` what they approved.
-7. **Place.** A small board (a dozen or two parts, no sheets): one `autoplace` `{ file }`. With
+7. **Place.** In the order of [references/layout-procedure.md](references/layout-procedure.md) (what to fix by hand first). A small board (a dozen or two parts, no sheets): one `autoplace` `{ file }`. With
    sheets, blocks first: `autoplace` `{ file, instance: "CH1" }` packs one sheet's first instance
    on its own, `autoroute` `{ file, instance: "CH1" }` routes its inside (`Routed 4 of 4 connections`;
    a `short` with copies still sitting on it lasts until the board is placed), `render` to look.
@@ -129,7 +129,7 @@ means, `replace`, refused pins and the export's warnings are in
 10. **Rules, then pours.** Wider power tracks, a clearance or 4 layers before routing: `set_rules` `{ rules: { netClasses: { power: { nets: ["GND", "V5"], trackWidth: 0.5 } } } }` ([references/design-rules.md](references/design-rules.md)). **Pours.** `edit_circuit` `add_pour` `{ net: "GND", layer: "top" }` on the layer the parts sit on:
     `Written: copperpour:1` and `copperpour:1 GND top: … mm², joins N pads`.
     On a two-layer board pour GND on both layers (`top` and `bottom`) before `autoroute`.
-11. **Route.** `autoroute` `{ file }`: `Change …: Routed 30 of 32 connections in 2 passes;
+11. **Route.** In the order and with the rules of [references/layout-procedure.md](references/layout-procedure.md): power with a class `current`, high voltage with `voltage`, 45° corners, ground stitching. `autoroute` `{ file }`: `Change …: Routed 30 of 32 connections in 2 passes;
     unrouted: C3.pin2 (12.30, 4.50 top) to U2.pin2 (15.10, 6.00 top) (…)`. Route each one it
     reports with `route_track` `{ file, from: "C3.pin2", to: "U2.pin2" }` (the router's search for
     that one connection; add `via` points to draw it yourself), or move the part and `autoroute`
@@ -188,7 +188,7 @@ in `rules.yaml` at the project root; change them with `set_rules`, never work ar
 - [references/design-workflow.md](references/design-workflow.md): a two-channel sensor board
   from an empty project to the export, as tool calls and their answers.
 - [references/copper.md](references/copper.md): placing, routing, pours and holes in detail.
-  Read before routing or drawing copper.
+  Read before routing or drawing copper; [references/layout-procedure.md](references/layout-procedure.md) is the order and rules.
 - [references/writing-circuits.md](references/writing-circuits.md): what a part in
   `new_circuit` means, `replace`, refused pins, read-only parts, the export's warnings.
 - [references/editable-subset.md](references/editable-subset.md): how to write circuit code

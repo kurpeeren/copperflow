@@ -20,9 +20,10 @@ describe("copperflow skill", () => {
     expect(await readFile(join(skills, "copperflow", "SKILL.md"), "utf8")).toMatch(/^---\nname: copperflow\n/)
     expect(await readFile(join(skills, "copperflow-plan", "SKILL.md"), "utf8")).toMatch(/^---\nname: copperflow-plan\n/)
     expect(await exists(join(skills, "copperflow", "references", "copper.md"))).toBe(true)
+    expect(await exists(join(skills, "copperflow", "references", "layout-procedure.md"))).toBe(true)
     // The planning skill points at this file, beside it once both are installed.
     expect(await exists(join(skills, "copperflow-plan", "..", "copperflow", "references", "planning.md"))).toBe(true)
-    expect(said).toMatch(/^Installed the copperflow skills \(copperflow, copperflow-plan; 12 files\) in .*[\\/]\.claude[\\/]skills\. Start a new agent session to load them\.$/)
+    expect(said).toMatch(/^Installed the copperflow skills \(copperflow, copperflow-plan; 13 files\) in .*[\\/]\.claude[\\/]skills\. Start a new agent session to load them\.$/)
     expect(await exists(join(home, ".claude"))).toBe(false)
   })
 

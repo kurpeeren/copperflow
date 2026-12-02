@@ -42,7 +42,7 @@ export const autorouteInput = {
 }
 
 export const AUTOROUTE_DESCRIPTION =
-  "Route the unrouted connections as ONE change: the whole board, or only some nets, parts or one instance (one of these). Run it after placing; unplaced parts get no copper; existing copper is kept. It names each connection it could not route and why: route those with route_track, or move parts and run it again."
+  "Route the unrouted connections as ONE change: the whole board, or only some nets, parts or one instance (one of these). Unplaced parts get no copper; existing copper is kept. It names each connection it could not route and why: route those with route_track, or move parts and run it again. Order and rules: guide layout-procedure."
 const plural = (count: number, word: string, many = `${word}s`) => `${count} ${count === 1 ? word : many}`
 
 /** The scope the arguments ask for, checked against the circuit; at most one of nets, parts and instance. */

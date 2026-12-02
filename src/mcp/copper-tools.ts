@@ -58,7 +58,7 @@ export const removeCopperInput = {
 }
 
 export const ROUTE_TRACK_DESCRIPTION =
-  "Copper track (not a schematic trace): draw one of a net by hand as ONE change: corners on one layer, or from and to pads. It starts on the net's copper, not a locked part's pad, and keeps the clearance from other nets. The answer lists copper violations. For what autoroute could not route."
+  "Copper track (not a schematic trace): draw one of a net by hand as ONE change: corners on one layer, or from and to pads. It starts on the net's copper, not a locked part's pad, and keeps the clearance from other nets. The answer lists copper violations. For what autoroute could not route. Rules: guide layout-procedure."
 
 export interface Ports {
   root: string
