@@ -1,10 +1,11 @@
 // The width and via a track drawn by hand (the Studio's track tool, the agent's route_track) gets: the net's class from
 // rules.yaml when one claims it, else the design rules' default class, never below the fabrication profile's minimums
 // (the copper checks require them, so copper drawn with the defaults never fails its own check).
+import { ONE_OUNCE, widthForCurrent } from "../checks/track-current.js"
 import type { Net } from "../model.js"
 import { classOfNet } from "./classes.js"
 import { DEFAULT_CLASS } from "./profiles.js"
-import type { NetClass, Rules } from "./schema.js"
+import type { FabricationProfile, NetClass, Rules } from "./schema.js"
 
 /** A via's drill and diameter in mm. */
 export interface ViaSize {
@@ -19,6 +20,20 @@ export const trackWidth = (rules: Rules, net: Net): number => Math.max(classFor(
 
 /** Rounds to a thousandth of a micrometre, so 0.3 + 2 × 0.18 is 0.66, not 0.6599999999999999. */
 const toNanometre = (mm: number): number => Math.round(mm * 1e6) / 1e6
+
+/** The step a width for a current is rounded up to, in mm. */
+export const CURRENT_WIDTH_STEP = 0.05
+
+/**
+ * The width in mm a class that gives its current and no trackWidth routes with: the IPC-2221 width for that current on
+ * an outer layer with a 10 °C rise in the board's copper (1 oz when the profile gives none), the formula the
+ * track-current check uses, rounded up to 0.05 mm and never below the fabrication minimum.
+ */
+export function widthForClassCurrent(amps: number, fabrication: FabricationProfile): number {
+  const need = widthForCurrent(amps, fabrication.copperThickness ?? ONE_OUNCE, "outer")
+  const steps = Math.ceil(toNanometre(need / CURRENT_WIDTH_STEP))
+  return Math.max(toNanometre(steps * CURRENT_WIDTH_STEP), fabrication.minTrackWidth)
+}
 
 function ringSafe(rules: Rules, via: ViaSize): ViaSize {
   const drill = Math.max(via.drill, rules.fabrication.minDrill)

@@ -148,6 +148,47 @@ describe("routing the whole board", () => {
   }, 30_000)
 })
 
+describe("power nets route first", () => {
+  const files = (rules?: string) => ({
+    [MAIN]: board(30, 16, [
+      resistor("R1", -10, -5),
+      resistor("R2", 10, -5),
+      resistor("R3", -6, 0),
+      resistor("R4", 6, 0),
+      resistor("R5", -2, 5),
+      resistor("R6", 2, 5),
+      trace("R1.pin2", "VIN"),
+      trace("R2.pin1", "VIN"),
+      trace("R3.pin2", "MID"),
+      trace("R4.pin1", "MID"),
+      trace("R5.pin2", "SIG"),
+      trace("R6.pin1", "SIG"),
+    ]),
+    ...(rules === undefined ? {} : { "rules.yaml": rules }),
+  })
+  const order = (report: RouteReport) => report.routed.map((route) => route.net)
+
+  test("without classes the shortest connection routes first", () => {
+    expect(order(routeDesign(buildDesign(files(), MAIN)))).toEqual(["net.SIG", "net.MID", "net.VIN"])
+  }, 30_000)
+
+  test("a class with a current routes first at the width for that current, then wider classes, widest first, then the rest shortest first", () => {
+    const rules = "netClasses:\n  power:\n    current: 2\n    nets: [VIN]\n  wide:\n    trackWidth: 0.5\n    nets: [MID]\n"
+    const report = routeDesign(buildDesign(files(rules), MAIN))
+    expect(report.unrouted).toEqual([])
+    expect(order(report)).toEqual(["net.VIN", "net.MID", "net.SIG"])
+    const widths = (net: string) => [...new Set(report.routed.filter((route) => route.net === net).flatMap((route) => route.copper.tracks.map((track) => track.width)))]
+    expect(widths("net.VIN")).toEqual([0.8])
+    expect(widths("net.MID")).toEqual([0.5])
+    expect(widths("net.SIG")).toEqual([0.25])
+  }, 30_000)
+
+  test("a class with a current at the default width still routes before a shorter signal", () => {
+    const rules = "netClasses:\n  power:\n    current: 0.5\n    trackWidth: 0.25\n    nets: [VIN]\n"
+    expect(order(routeDesign(buildDesign(files(rules), MAIN)))).toEqual(["net.VIN", "net.SIG", "net.MID"])
+  }, 30_000)
+})
+
 describe("a long contested channel over every pass", () => {
   const nets = ["A", "B", "C", "D", "E"]
   const CHANNEL = {

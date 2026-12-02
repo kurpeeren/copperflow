@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, test } from "vitest"
+import { ONE_OUNCE, widthForCurrent } from "../../src/engine/checks/track-current.js"
 import { buildDesign } from "../../src/engine/design.js"
 import { ENGINE_FILES } from "../../src/engine/engine.js"
 import type { Net } from "../../src/engine/model.js"
@@ -222,6 +223,35 @@ describe("voltage", () => {
     expect(requiredClearance(rules, "wide", "default")).toBe(3)
     expect(requiredClearance(rules, "paired", "mains")).toBe(2.5)
     expect(requiredClearance(rules, "paired", "default")).toBe(0.2)
+  })
+})
+
+describe("width from current", () => {
+  const widthOf = (yaml: string) => load(yaml).rules.classes.find((one) => one.name === "power")?.trackWidth
+
+  test("a class with a current and no trackWidth gets the IPC-2221 width, rounded up to 0.05 mm", () => {
+    expect(widthForCurrent(3, ONE_OUNCE, "outer")).toBeCloseTo(1.367, 3)
+    expect(widthOf("netClasses:\n  power:\n    current: 3\n    nets: [VIN]\n")).toBe(1.4)
+    expect(widthOf("netClasses:\n  power:\n    current: 5\n    nets: [VIN]\n")).toBe(2.8)
+    // 1 A needs 0.3004 mm: rounded up, never down, so the track-current check never fires on the class's own width
+    expect(widthOf("netClasses:\n  power:\n    current: 1\n    nets: [VIN]\n")).toBe(0.35)
+  })
+
+  test("the board's copper thickness counts", () => {
+    expect(widthOf("fabrication:\n  copperThickness: 0.07\nnetClasses:\n  power:\n    current: 3\n    nets: [VIN]\n")).toBe(0.7)
+  })
+
+  test("a small current never goes below the fabrication minimum", () => {
+    expect(widthOf("netClasses:\n  power:\n    current: 0.01\n    nets: [VIN]\n")).toBe(0.1)
+    expect(widthOf("fabrication:\n  minTrackWidth: 0.2\nnetClasses:\n  power:\n    current: 0.01\n    nets: [VIN]\n")).toBe(0.2)
+  })
+
+  test("a written trackWidth wins over the current", () => {
+    expect(widthOf("netClasses:\n  power:\n    current: 3\n    trackWidth: 0.5\n    nets: [VIN]\n")).toBe(0.5)
+  })
+
+  test("a class without a current keeps the default width", () => {
+    expect(widthOf("netClasses:\n  power:\n    nets: [VIN]\n")).toBe(DEFAULT_CLASS.trackWidth)
   })
 })
 

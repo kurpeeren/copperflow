@@ -3,6 +3,7 @@ import { diagnostic } from "../diagnostics.js"
 import type { Board, Diagnostic } from "../model.js"
 import { deriveWidths } from "./impedance-widths.js"
 import { DEFAULT_CLASS, DEFAULT_PROFILE, PROFILES } from "./profiles.js"
+import { widthForClassCurrent } from "./track-defaults.js"
 import { RulesFileSchema, type FabricationProfile, type NetClass, type Rules, type RulesFile } from "./schema.js"
 
 /** The project file that holds the rules, at the project root. */
@@ -124,14 +125,14 @@ function resolve(file: RulesFile): { rules: Rules; problems: Problem[] } {
   if (!profile) {
     problems.push({ message: `unknown profile "${profileName}"; use one of ${Object.keys(PROFILES).join(", ")}`, path: ["fabrication", "profile"] })
   }
-  const classes = Object.entries(file.netClasses ?? {}).map(([name, written]) => resolveClass(name, written, problems))
+  const fabrication = { ...(profile ?? defaultProfile()), ...overrides(file.fabrication) }
+  const classes = Object.entries(file.netClasses ?? {}).map(([name, written]) => resolveClass(name, written, fabrication, problems))
   const known = new Set(["default", ...classes.map((netClass) => netClass.name)])
   const classClearance = (file.classClearance ?? []).flatMap(([a, b, clearance], index) => {
     const unknown = [a, b].filter((name) => !known.has(name))
     for (const name of unknown) problems.push({ message: `unknown net class "${name}"`, path: ["classClearance", index, name === a ? 0 : 1] })
     return unknown.length > 0 ? [] : [{ a, b, clearance }]
   })
-  const fabrication = { ...(profile ?? defaultProfile()), ...overrides(file.fabrication) }
   return { rules: { fabrication, classes, classClearance, globalNets: file.globalNets ?? [], file: RULES_PATH }, problems }
 }
 
@@ -143,13 +144,21 @@ function overrides(fabrication: RulesFile["fabrication"]): Partial<FabricationPr
   return Object.fromEntries(entries)
 }
 
-function resolveClass(name: string, written: NonNullable<RulesFile["netClasses"]>[string], problems: Problem[]): NetClass {
+type WrittenClass = NonNullable<RulesFile["netClasses"]>[string]
+
+/** A class's width: as written, else the width its current needs (track-defaults), else the default class's. */
+function classWidth(written: WrittenClass, fabrication: FabricationProfile): number {
+  if (written.trackWidth !== undefined) return written.trackWidth
+  return written.current === undefined ? DEFAULT_CLASS.trackWidth : widthForClassCurrent(written.current, fabrication)
+}
+
+function resolveClass(name: string, written: WrittenClass, fabrication: FabricationProfile, problems: Problem[]): NetClass {
   if (name === DEFAULT_CLASS.name) {
     problems.push({ message: `"${name}" is the class of every other net and cannot be defined`, path: ["netClasses", name] })
   }
   return {
     name,
-    trackWidth: written.trackWidth ?? DEFAULT_CLASS.trackWidth,
+    trackWidth: classWidth(written, fabrication),
     clearance: written.clearance ?? DEFAULT_CLASS.clearance,
     via: { drill: written.via?.drill ?? DEFAULT_CLASS.via.drill, diameter: written.via?.diameter ?? DEFAULT_CLASS.via.diameter },
     patterns: written.nets,
@@ -162,7 +171,7 @@ function resolveClass(name: string, written: NonNullable<RulesFile["netClasses"]
 const FAST_KEYS = ["impedance", "pair", "differentialImpedance", "gap", "maxSkew", "maxLength", "matchGroup", "maxSpread", "minCoupled"] as const
 
 /** The optional fast-line keys a class wrote, as written (lengths already in mm). */
-function fastKeys(written: NonNullable<RulesFile["netClasses"]>[string]): Partial<NetClass> {
+function fastKeys(written: WrittenClass): Partial<NetClass> {
   return Object.fromEntries(FAST_KEYS.flatMap((key) => (written[key] === undefined ? [] : [[key, written[key]]])))
 }
 

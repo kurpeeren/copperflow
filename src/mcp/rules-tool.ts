@@ -21,7 +21,7 @@ export const setRulesInput = {
 }
 
 export const SET_RULES_DESCRIPTION =
-  'Change rules.yaml as ONE change, merged into it: netClasses (trackWidth, clearance, via, voltage), fabrication (profile "jlcpcb-4layer", minimums, placementRotations). A bad value is refused with the reason. The answer says what it means for the board.'
+  'Change rules.yaml as ONE change, merged into it: netClasses (trackWidth, clearance, via, current: sets the width when trackWidth is left out, voltage), fabrication (profile "jlcpcb-4layer", minimums, placementRotations). A bad value is refused with the reason. The answer says what it means for the board.'
 
 const mm = (v: number) => String(Math.round(v * 1000) / 1000)
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`

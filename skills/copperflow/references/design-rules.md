@@ -99,7 +99,7 @@ netClasses:
     trackWidth: 0.5
     clearance: 0.3
     via: { drill: 0.4, diameter: 0.8 }
-    current: 1.4             # amperes its nets carry; optional, for the track- and pour-current checks
+    current: 1.4             # amperes its nets carry; optional; sets the width when trackWidth is left out
     voltage: 48              # peak volts to other nets; optional, sets a minimum clearance (IPC-2221B)
     nets: [GND, VBUS, "V*"]  # net names or patterns with * and ?
   field:
@@ -139,9 +139,14 @@ globalNets: [GND, V24, V3_3]
   `source` names the page, its sections and the date it was read.
 - A class field left out takes the default class's value: track 0.25 mm, clearance 0.2 mm, via drill
   0.3 mm and diameter 0.6 mm. These are copperflow's own conservative choice, above the profile minimums.
-- `current` is the current a class's nets carry, in amperes. It does not change the router's width:
-  the `track-current` and `pour-current` warnings compare the tracks and pours with the width that
-  current needs (see "Trace width for current"). Set `trackWidth` to that width yourself.
+- `current` is the current a class's nets carry, in amperes. A class with a `current` and no
+  `trackWidth` routes at the IPC-2221 width for it (outer layer, 10 °C rise, the profile's copper,
+  1 oz when it gives none; see "Trace width for current"), rounded up to 0.05 mm and never below the
+  fabrication minimum: 1 A 0.35 mm, 3 A 1.4 mm, 5 A 2.8 mm in 1 oz. The router, `route_track` and the
+  Studio's track tool all use that width. A written `trackWidth` wins; the `track-current` and
+  `pour-current` warnings still compare the tracks and pours with the width the current needs.
+- The autorouter routes power nets first: those whose class is wider than the default class or gives
+  a `current`, widest first; the rest follow shortest connection first.
 - `voltage` is the peak voltage, in volts (a number), between a class's nets and other nets. Its copper
   then keeps at least the IPC-2221B spacing for external uncoated conductors at sea level (Table 6-1,
   column B2) from other nets' copper: 0–30 V 0.1 mm, 31–150 V 0.6 mm, 151–300 V 1.25 mm, 301–500 V

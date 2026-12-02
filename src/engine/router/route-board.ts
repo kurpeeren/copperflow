@@ -2,6 +2,8 @@ import type { LayoutEdit } from "../../core/layout-records.js"
 import type { Component, SheetInstance } from "../model.js"
 import { cleanupReport, layoutEdits } from "./cleanup.js"
 import { naturalCompare } from "../order.js"
+import { DEFAULT_CLASS } from "../rules/profiles.js"
+import type { Rules } from "../rules/schema.js"
 import type { RatsnestLine, WorldPad } from "../pcb.js"
 import { SearchBuffers } from "./astar.js"
 import { Congestion, clearOf, near, placeRoute, type Occupancy, type Placed } from "./congestion.js"
@@ -18,8 +20,8 @@ import { withoutUnplaced } from "./unplaced.js"
 
 /**
  * The whole job: the connections the ratsnest still misses (all of them, or those of some nets, of some parts, or
- * inside one sub-sheet instance), routed shortest first and negotiated until no two nets want the same room, or the
- * pass cap is reached. Then what is still contested is settled in the same order: each route clear of the routes kept
+ * inside one sub-sheet instance), routed power nets first, widest first (powerRank), then shortest first, and
+ * negotiated until no two nets want the same room, or the pass cap is reached. Then what is still contested is settled in the same order: each route clear of the routes kept
  * before it stays, the others are routed once more around those as walls, and what cannot be is reported with the
  * pins and the objects in the way. An instance's routes are then copied to the other instances of its sheet whose
  * placement matches. Last, every route is cleaned up (see cleanup) and given as layout edits too.
@@ -147,9 +149,20 @@ function linesIn(input: RouteBoardInput, scope: RouteScope): RatsnestLine[] {
 }
 
 const lengthOf = (line: RatsnestLine) => Math.hypot(line.a.x - line.b.x, line.a.y - line.b.y)
+const WIDTH_TOLERANCE = 1e-6
 
 /** Shortest first; ties by net name, then the pins. */
 const byLength = (a: RatsnestLine, b: RatsnestLine) => lengthOf(a) - lengthOf(b) || naturalCompare(a.net, b.net) || naturalCompare(a.from, b.from) || naturalCompare(a.to, b.to)
+
+/**
+ * How early a net's connections route: a power net (its class is wider than the default class, or gives a current)
+ * ranks by its width, so power routes first, widest first; any other net ranks 0 and keeps the shortest-first order.
+ */
+function powerRank(rules: Rules, rule: NetRule): number {
+  const current = rules.classes.find((one) => one.name === rule.className)?.current
+  const defaultWidth = Math.max(DEFAULT_CLASS.trackWidth, rules.fabrication.minTrackWidth)
+  return current !== undefined || rule.width > defaultWidth + WIDTH_TOLERANCE ? rule.width : 0
+}
 
 /** The jobs for the lines: each with its net's rule and the islands of copper its two pads are in. */
 function connectionsOf(world: RouterWorld, input: RouteBoardInput, lines: readonly RatsnestLine[]): Connection[] {
@@ -166,7 +179,9 @@ function connectionsOf(world: RouterWorld, input: RouteBoardInput, lines: readon
     return byPad.get(padId) ?? []
   }
   const ruleOf = (net: string) => rules.get(net) ?? rules.set(net, netRule(input.rules, input.nets, net)).get(net)!
-  return [...lines].sort(byLength).flatMap((line, index) => {
+  const rank = (line: RatsnestLine) => powerRank(input.rules, ruleOf(line.net))
+  const order = (a: RatsnestLine, b: RatsnestLine) => rank(b) - rank(a) || byLength(a, b)
+  return [...lines].sort(order).flatMap((line, index) => {
     const [from, to] = [pads.get(line.from), pads.get(line.to)] as [WorldPad | undefined, WorldPad | undefined]
     if (from === undefined || to === undefined) return []
     return [{ index, line, job: { rule: ruleOf(line.net), from, to, start: islandOf(line.net, from.id), end: islandOf(line.net, to.id) } }]
