@@ -143,6 +143,22 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
   return json.data
 }
 
+/** An event stream the Studio serves under /api (a terminal's output), opened with the session token in a header. */
+export async function apiStream(path: string, signal: AbortSignal): Promise<ReadableStreamDefaultReader<string>> {
+  let response: Response
+  try {
+    response = await fetch(path, { headers: { "x-copperflow-token": token }, signal })
+  } catch (error) {
+    if (signal.aborted) throw error
+    throw new Error(networkErrorText(error))
+  }
+  if (!response.ok || !response.body) {
+    const json = (await response.json().catch(() => ({}))) as { error?: string }
+    throw Object.assign(new Error(requestErrorText(response.status, json.error)), { status: response.status })
+  }
+  return response.body.pipeThrough(new TextDecoderStream()).getReader()
+}
+
 /** A file the Studio serves under /api (a part's datasheet PDF), fetched with the session token. */
 export async function apiBlob(path: string): Promise<Blob> {
   let response: Response

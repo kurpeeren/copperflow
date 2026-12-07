@@ -7,6 +7,8 @@ import { api, type Edit, type PlaceScope, type RouteScope } from "./api"
 import { announceHistoryWrite } from "./history-writes"
 import { noteRulesWrite } from "./pcb/rules-writes"
 import { madeNote, type MakeSheetPreview } from "./shell/make-sheet-form"
+import { modulesChanged } from "./modules/module-store"
+import type { makeModuleBody } from "./modules/make-module-form"
 
 /** Every action reports failures itself and resolves to whether it succeeded. */
 export interface Actions {
@@ -33,6 +35,10 @@ export interface Actions {
   renameParts(mapping: readonly { from: string; to: string }[], summary: string): Promise<EditOutcome>
   /** Edit → Make sub-sheet: the parts moved into a new sheet file and an instance in their place, as one history entry. */
   makeSheet(request: { name: string; parts: readonly string[]; rename: boolean; instance?: string }): Promise<boolean>
+  /** Make module: the module made (a selection moves into a sheet first) and saved to the shelf; the lists fetch again. */
+  makeModule(body: ReturnType<typeof makeModuleBody>): Promise<boolean>
+  /** Library → Modules → Add: the module copied into the project and added to the open circuit as an instance. */
+  addModule(module: string, page?: string): Promise<boolean>
   /** Route → Autoroute: starts routing the open circuit's board in the scope; its news comes as route events. */
   route(scope: RouteScope): Promise<boolean>
   /** Cancels the run going now. */
@@ -122,6 +128,16 @@ export function useActions({ file, refresh, notify, openVerify }: ActionsInput):
         run(async () => {
           const made = await api<{ preview: MakeSheetPreview }>("/api/make-sheet", { file, ...request })
           notify(madeNote(made.preview, request.parts.length))
+        }),
+      makeModule: (body) =>
+        run(async () => {
+          notify((await api<{ message: string }>("/api/make-module", body)).message)
+          modulesChanged()
+        }),
+      addModule: (module, page) =>
+        run(async () => {
+          const added = await api<{ instance: string; note: string }>("/api/use-module", { file, module, ...(page ? { page } : {}) })
+          notify(`Added ${module} as ${added.instance}. ${added.note}`)
         }),
       route: async (scope) => {
         try {

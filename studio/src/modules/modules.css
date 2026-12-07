@@ -1,0 +1,35 @@
+/* Edit → Make module…: the port table and the notes take the form's whole width. */
+.make-module-form .module-ports,
+.make-module-form .make-module-replace,
+.make-module-form .make-module-note {
+  grid-column: 1 / -1;
+}
+
+.module-ports {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.module-ports thead td {
+  color: var(--muted);
+}
+
+.module-ports td {
+  padding: 2px 4px;
+}
+
+.module-ports td:first-child {
+  width: 90px;
+  font-family: var(--mono, monospace);
+}
+
+.module-ports select,
+.module-ports input {
+  width: 100%;
+}
+
+.make-module-replace {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}

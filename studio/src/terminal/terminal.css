@@ -1,0 +1,30 @@
+/* The terminal on the right: its buttons, a note, and the terminal filling the rest of the panel. */
+.panel.right.terminal-panel {
+  overflow: hidden;
+}
+
+.terminal-bar {
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  flex: none;
+}
+
+.terminal-note {
+  margin: 0;
+  padding: 4px 6px;
+  font-size: 12px;
+  color: var(--muted);
+  flex: none;
+}
+
+.terminal-host {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 0 0 4px;
+  background: var(--terminal-background);
+}
+
+.terminal-host .xterm {
+  height: 100%;
+}

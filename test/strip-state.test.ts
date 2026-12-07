@@ -106,8 +106,8 @@ describe("the Layer tab", () => {
 
 describe("the Filter tab", () => {
   test("it is on both views, after Properties and (on the PCB) Layer", () => {
-    expect(rightTabIds("pcb")).toEqual(["properties", "layer", "filter"])
-    expect(rightTabIds("schematic")).toEqual(["properties", "filter"])
+    expect(rightTabIds("pcb")).toEqual(["properties", "layer", "filter", "terminal"])
+    expect(rightTabIds("schematic")).toEqual(["properties", "filter", "terminal"])
   })
 
   test("it stays when the view changes; Layer falls back to Properties on the schematic", () => {

@@ -16,12 +16,12 @@ export interface StripState<T> {
   open: boolean
 }
 
-/** The right strip's tabs. Layer exists only while the PCB is open. */
-export type RightStrip = "properties" | "layer" | "filter"
+/** The right strip's tabs. Layer exists only while the PCB is open; Terminal, a shell in the project folder, always. */
+export type RightStrip = "properties" | "layer" | "filter" | "terminal"
 
 /** The tabs the right strip shows for the open document. */
 export function rightTabIds(view: View): RightStrip[] {
-  return view === "pcb" ? ["properties", "layer", "filter"] : ["properties", "filter"]
+  return view === "pcb" ? ["properties", "layer", "filter", "terminal"] : ["properties", "filter", "terminal"]
 }
 
 /** The strip as the open document shows it: the Layer tab does not exist on the schematic, so Properties takes its place. */

@@ -267,7 +267,7 @@ async function partsToBring(root: string, module: LibraryModule, plain: PlainShe
 const commitText = (library: LibrarySource) => (library.commit ? `, commit ${library.commit.slice(0, 12)}` : "")
 
 /** Brings a library's module into the project: its sheet once proved plain, its parts as data, with a history entry. */
-export async function useLibraryModule(root: string, request: { module: string; file: string }): Promise<string> {
+export async function useLibraryModule(root: string, request: { module: string; file: string }, author: "ai" | "human" = "ai"): Promise<string> {
   const circuit = projectPath(root, request.file)
   const module = await findModule(request.module)
   const plain = plainOrWhy(module.text)
@@ -295,7 +295,7 @@ export async function useLibraryModule(root: string, request: { module: string; 
       }
       const brought = parts.length === 0 ? "" : `; parts ${parts.map((part) => part.id).join(", ")} as data, components generated here`
       const summary = `use_module ${module.name}: ${module.module}.sheet.tsx from library ${module.library.name}, ${whereFrom(module.library)}${commitText(module.library)}${brought}`
-      if (there === "none") await writeNew(root, target, text, { author: "ai", summary })
+      if (there === "none") await writeNew(root, target, text, { author, summary })
     } catch (error) {
       for (const folder of made) await rm(folder, { recursive: true, force: true })
       throw error

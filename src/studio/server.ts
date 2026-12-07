@@ -71,6 +71,10 @@ import { AgentActivitySchema } from "./activity-event.js"
 import { projectRoot } from "./studio-note.js"
 import { HttpError } from "./http-error.js"
 import { checklistRefusal, datasheetPdf, partScreen, tickChecklist } from "./verify-routes.js"
+import { moduleRoute } from "./module-routes.js"
+import { loadPty, TerminalHost, type PtySpawn, type ShellCommand } from "./terminal.js"
+import { terminalRoute } from "./terminal-routes.js"
+import type { McpServerLaunch } from "../core/agent-files.js"
 
 export interface StudioOptions {
   root: string
@@ -102,6 +106,8 @@ export interface StudioOptions {
   onFocus?: (() => void) | undefined
   /** Loads the canvas package the fabrication export draws its board pictures with; tests pass one that is missing, to skip them. */
   canvas?: CanvasLoader
+  /** The terminal panel: starts a pseudo-terminal (node-pty by default; tests pass a fake), its shell and the MCP launch .mcp.json gets. */
+  terminal?: { spawn?: () => Promise<PtySpawn | undefined>; shell?: ShellCommand; launch?: McpServerLaunch }
 }
 
 export interface Studio {
@@ -335,6 +341,8 @@ export async function startStudio(options: StudioOptions): Promise<Studio> {
     createWorker: options.placeWorker === null ? undefined : (options.placeWorker ?? (await placeWorkerFactory())),
   })
 
+  const terminals = new TerminalHost({ cwd: projectRoot(root), spawn: options.terminal?.spawn ?? loadPty, ...(options.terminal?.shell ? { shell: options.terminal.shell } : {}) })
+
   const server = createServer((req, res) => {
     handle(req, res).catch((error: unknown) => sendError(res, error, root))
   })
@@ -375,6 +383,13 @@ export async function startStudio(options: StudioOptions): Promise<Studio> {
     const files = await fileRoute(route, url.searchParams, root)
     if (files !== undefined && "json" in files) return send(res, files.json)
     if (files !== undefined) return void res.writeHead(200, { ...SECURITY_HEADERS, ...files.headers }).end(files.bytes)
+    // Library → Modules, Make module and Add to board.
+    const modules = await moduleRoute(route, { root, body: () => readJson(req), build: designOf, nextMark: () => live.nextMark(), requestBuild: (file) => live.requestBuild(file) })
+    if (modules !== undefined) return send(res, modules)
+    // The terminal panel: a shell in the project folder; its output comes as an event stream.
+    if (route === "GET /api/terminal/stream") return terminals.stream(query("id"), res, SECURITY_HEADERS)
+    const terminal = await terminalRoute(route, { root: projectRoot(root), terminals, body: () => readJson(req), ...(options.terminal?.launch ? { launch: options.terminal.launch } : {}) })
+    if (terminal !== undefined) return send(res, terminal)
     switch (route) {
       case "GET /api/events":
         return openEvents(res)
@@ -701,6 +716,7 @@ export async function startStudio(options: StudioOptions): Promise<Studio> {
       idle?.stop()
       router.cancel()
       placer.cancel()
+      terminals.closeAll()
       live.stop()
       await building.stop()
       for (const stream of streams) stream.end()

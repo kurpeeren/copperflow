@@ -34,6 +34,7 @@ import { LayerPanel } from "./LayerPanel"
 import { pourRows } from "../pcb/layers"
 import { pourNetName } from "../pcb/pour-hit"
 import { SideStrip } from "./SideStrip"
+import { TerminalSlot } from "../terminal/TerminalSlot"
 import { bottomNotice, canvasNotice, type CanvasNotice } from "./canvas-notice"
 import { StartScreen } from "./StartScreen"
 import { useContextMenu, type ContextMenuState } from "./use-context-menu"
@@ -48,7 +49,7 @@ const LEFT_STRIP: ReadonlyArray<{ id: LeftStrip; label: string }> = [
   { id: "design", label: "Project Design" },
   { id: "library", label: "Common Library" },
 ]
-const RIGHT_LABELS: Record<RightStrip, string> = { properties: "Properties", layer: "Layer", filter: "Filter" }
+const RIGHT_LABELS: Record<RightStrip, string> = { properties: "Properties", layer: "Layer", filter: "Filter", terminal: "Terminal" }
 
 /** The right strip's tabs for the open document: Layer only on the PCB. */
 const rightStrip = (view: View) => rightTabIds(view).map((id) => ({ id, label: RIGHT_LABELS[id] }))
@@ -206,7 +207,7 @@ ${page}`} {...sheet} {...gridProps(workspace, "schematic")} markers={checks.mark
 }
 
 /** The left panel (Project Design or Common Library), once the circuit has loaded. */
-function LeftSide({ data, workspace, view, page, selection, onSelect, actions, onPlace, onImportPart, onNewPart, onOpenDocument }: WorkspaceProps) {
+function LeftSide({ data, workspace, view, page, selection, onSelect, actions, run, onPlace, onImportPart, onNewPart, onOpenDocument }: WorkspaceProps) {
   const { circuit, build, project, files, sheets, file } = data
   const pageTree = useMemo(() => buildPageTree(project, [...files, ...sheets], file, view, { names: pageNames(build.design), open: page }), [project, files, sheets, file, view, build.design, page])
   const autoPlaced = useMemo(() => autoPlacedParts(build.design, view), [build.design, view])
@@ -218,6 +219,8 @@ function LeftSide({ data, workspace, view, page, selection, onSelect, actions, o
       onPlace={onPlace}
       onImport={onImportPart}
       onNewPart={onNewPart}
+      onMakeModule={() => run("makeModule")}
+      onAddModule={(module) => void actions.addModule(module, view === "schematic" ? page : undefined)}
       selection={selection}
       onSelect={onSelect}
       actions={actions}
@@ -244,6 +247,7 @@ function RightSide({ data, workspace, checks, selection, onSelect, onRenameDrawi
   const { right } = workspace
   const layerOpen = right.open && right.active === "layer"
   const filterOpen = right.open && right.active === "filter"
+  const terminalOpen = right.open && right.active === "terminal"
   const keepouts = data.build.design?.pcb.board?.keepouts ?? []
   const design = data.build.design
   const pours = design ? pourRows(design.pcb.board?.pours ?? [], (net) => pourNetName(design, net), workspace.hiddenPours) : []
@@ -269,6 +273,8 @@ function RightSide({ data, workspace, checks, selection, onSelect, onRenameDrawi
       />
       {layerOpen && <LayerPanel visibility={workspace.layerVisibility} filter={workspace.layerFilter} hasKeepouts={keepouts.length > 0} boardLayers={design?.pcb.board?.layers ?? 2} onFilter={workspace.setLayerFilter} onToggle={workspace.toggleLayerShown} active={workspace.activeLayer} onActive={workspace.setActiveLayer} pours={pours} onTogglePour={workspace.togglePourShown} references={design?.references} actions={actions} />}
       {filterOpen && <FilterPanel view={view} filter={workspace.pickFilter} onToggle={workspace.togglePickable} />}
+      {/* Mounted behind the other tabs once opened, so its shell and what it shows stay while another tab is open. */}
+      <TerminalSlot open={terminalOpen} />
     </>
   )
 }

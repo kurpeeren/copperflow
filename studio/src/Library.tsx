@@ -3,6 +3,7 @@ import type { PartsData } from "./api"
 import { originLabel } from "./shell/import-part-form"
 import { openPackagesToLook } from "./shell/packages-request"
 import { placeAtOnce } from "./pcb/part-place"
+import { ModulesSection } from "./modules/ModulesSection"
 
 interface Props {
   parts: PartsData
@@ -12,13 +13,16 @@ interface Props {
   onImport(): void
   /** Library → New part…: opens the dialog. */
   onNewPart(): void
+  /** Make module…, and Add on a module: the shelf's and the libraries' blocks. */
+  onMakeModule(): void
+  onAddModule(module: string): void
   /** Focus the search field now (Shift+F); `onFocused` says it has been done. */
   focus: boolean
   onFocused(): void
 }
 
 /** Parts that can be added to the board: the project's library and the built-in parts. */
-export function Library({ parts, onPlace, onImport, onNewPart, focus, onFocused }: Props) {
+export function Library({ parts, onPlace, onImport, onNewPart, onMakeModule, onAddModule, focus, onFocused }: Props) {
   const [query, setQuery] = useState("")
   const search = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -37,8 +41,8 @@ export function Library({ parts, onPlace, onImport, onNewPart, focus, onFocused 
         ref={search}
         className="search"
         type="search"
-        placeholder="Search parts"
-        aria-label="Search parts"
+        placeholder="Search parts and modules"
+        aria-label="Search parts and modules"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
@@ -77,6 +81,8 @@ export function Library({ parts, onPlace, onImport, onNewPart, focus, onFocused 
           </li>
         ))}
       </ul>
+
+      <ModulesSection needle={needle} onMake={onMakeModule} onAdd={onAddModule} />
 
       <h3>Built-in parts</h3>
       <ul className="builtin">

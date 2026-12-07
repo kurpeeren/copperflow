@@ -25,6 +25,8 @@ import { send } from "./commands"
 import type { DialogName } from "./Dialogs"
 import type { CommandId } from "./menus"
 import { makeSheetStart } from "./make-sheet-form"
+import { makeModuleSource } from "../modules/make-module-form"
+import { makeModuleRequests } from "../modules/module-store"
 import { openPackagesToLook } from "./packages-request"
 import { netScope, selectionScope, unrouteRequest, type Refusal } from "../pcb/autoroute"
 import { placeInstanceScope, placeSelectionScope } from "../pcb/autoplace"
@@ -267,6 +269,13 @@ function makeSheet(input: Input): void {
   input.openDialog("makeSheet")
 }
 
+/** Edit → Make module…: the dialog opens for the selected parts, a sub-sheet's symbol or the open sheet; otherwise the note says why not. */
+function makeModule(input: Input): void {
+  const source = makeModuleSource(input.file, input.circuit?.model, input.selection.names)
+  if ("message" in source) return input.actions.notify(source.message)
+  makeModuleRequests.open(source)
+}
+
 /** The app's own commands; undefined for the ones the canvases answer. */
 function appCommand(input: Input, command: CommandId): (() => void) | undefined {
   const action = WORKSPACE[command]
@@ -286,6 +295,7 @@ function appCommand(input: Input, command: CommandId): (() => void) | undefined 
     selectInstance: () => selectInstance(input),
     replicateLayout: () => void replicateLayout(input),
     makeSheet: () => makeSheet(input),
+    makeModule: () => makeModule(input),
     find: input.openFind,
     checkDrc: input.openChecks,
     designRules: () => input.openDialog("rules"),

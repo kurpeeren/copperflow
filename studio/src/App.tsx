@@ -23,6 +23,8 @@ import type { NewCircuitPanel } from "./shell/NewCircuitDialog"
 import type { FootprintPanel } from "./shell/FootprintManagerDialog"
 import type { NewCircuitRequest } from "./shell/new-circuit-form"
 import type { MakeSheetPreview } from "./shell/make-sheet-form"
+import { MakeModuleDialog } from "./modules/MakeModuleDialog"
+import { makeModuleRequests } from "./modules/module-store"
 import type { MakeSheetChoice, MakeSheetPanel } from "./shell/MakeSheetDialog"
 import { MenuBar } from "./shell/MenuBar"
 import type { CommandsOff } from "./shell/menus"
@@ -372,6 +374,7 @@ export function App() {
   const footprints = useFootprintPanel(build.design, circuit, actions)
   const exportChecks = useExportChecksPanel(data.file, checks.counts, openChecks, actions)
   const packages = useSyncExternalStore(packagesRequests.subscribe, packagesRequests.current)
+  const moduleSource = useSyncExternalStore(makeModuleRequests.subscribe, makeModuleRequests.current)
   const system = { settings: { theme: workspace.theme, unit: workspace.unit, grid: workspace.gridSteps, hoverLabels: workspace.hoverLabels }, apply: workspace.applySystem }
   // Hairlines stay one device pixel through zoom and display-scale changes.
   useEffect(() => watchDpr(window), [])
@@ -385,6 +388,7 @@ export function App() {
       <AgentStrip />
       {dialog && <StudioDialog name={dialog} onClose={closeDialog} rules={{ fabrication: build.design?.rules.fabrication, save: actions.setFilletRadius }} makeSheet={makeSheet} importPart={importPart} newPart={newPart} system={system} newCircuit={newCircuit} footprints={footprints} exportChecks={exportChecks} importGraphic={{ boardLayers: build.design?.pcb.board?.layers ?? 2, nets: build.design?.circuit.nets ?? [], send: actions.importGraphic }} />}
       {packages && <PackagesDialog request={packages} onClose={packagesRequests.close} />}
+      {moduleSource && <MakeModuleDialog source={moduleSource} make={actions.makeModule} onClose={makeModuleRequests.close} />}
       {verifying && <VerifyDialog target={verifying} panel={verifyPanel} onClose={closeVerify} />}
       {data.serverGone && (
         <div className="banner" role="alert">

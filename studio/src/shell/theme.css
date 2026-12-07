@@ -42,6 +42,11 @@
   --check-error: #e5534b;
   --check-warning: #e0a63a;
 
+  /* The terminal stays dark in both themes, as terminals are. */
+  --terminal-background: #1C1C1E;
+  --terminal-text: #E6E6E6;
+  --terminal-selection: #5A4632;
+
   /* Surfaces: one soft shadow for menus, dialogs and floating boxes; the dialog backdrop; the canvas status veil. */
   --shadow: 0 4px 16px rgb(31 35 40 / 12%);
   --backdrop: rgb(31 35 40 / 24%);

@@ -27,6 +27,10 @@ interface Props {
   onImport(): void
   /** Library → New part…. */
   onNewPart(): void
+  /** Library → Make module…. */
+  onMakeModule(): void
+  /** Library → Modules → Add: the module added to the open circuit. */
+  onAddModule(module: string): void
   selection: Selection
   onSelect(change: SelectionChange): void
   actions: Actions
@@ -75,7 +79,7 @@ export function LeftPanel(props: Props) {
     <aside className="panel left hairline-r" id={stripPanelId("left")} role="tabpanel" aria-labelledby={sideTabId(left.strip)} hidden={props.hidden} onClick={blurAfterPointerClick}>
       {design && <SubTabs sub={left.sub} onSub={onSub} />}
       <div className="panel-body" {...(design ? { id: DESIGN_PANEL_ID, role: "tabpanel", "aria-labelledby": `sub-tab-${left.sub}` } : {})}>
-        {!design && <Library parts={props.parts} onPlace={props.onPlace} onImport={props.onImport} onNewPart={props.onNewPart} focus={props.focusSearch} onFocused={props.onSearchFocused} />}
+        {!design && <Library parts={props.parts} onPlace={props.onPlace} onImport={props.onImport} onNewPart={props.onNewPart} onMakeModule={props.onMakeModule} onAddModule={props.onAddModule} focus={props.focusSearch} onFocused={props.onSearchFocused} />}
         {design && <DesignBody {...props} />}
       </div>
     </aside>

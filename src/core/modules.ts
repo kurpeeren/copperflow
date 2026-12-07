@@ -186,7 +186,7 @@ async function readModule(name: string, folder: string): Promise<ShelfModule | u
 }
 
 /** Every module on the shelf, by name; what is not a module (a link, a file, a bad name) is left out. */
-async function shelfModules(): Promise<ShelfModule[]> {
+export async function shelfModules(): Promise<ShelfModule[]> {
   const shelf = shelfDir()
   if ((await kind(shelf)) === "none") return []
   const found: ShelfModule[] = []
@@ -197,6 +197,9 @@ async function shelfModules(): Promise<ShelfModule[]> {
   }
   return found
 }
+
+/** The parts a module's sheet holds, its ports left out. */
+export const modulePartCount = (text: string): number => partLines(text).length
 
 const partLines = (text: string) => scanCircuit(text).model.parts.filter((part) => part.tag !== "port")
 const status = (module: ShelfModule) => (module.verifiedBy ? `verified by ${module.verifiedBy}` : "NOT verified")

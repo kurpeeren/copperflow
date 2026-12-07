@@ -51,7 +51,7 @@ function useDialogKeys(box: RefObject<HTMLElement | null>, onClose: () => void, 
   })
 }
 
-function Dialog({ title, onClose, children, wide = false, large = false, className, onKey }: { title: string; onClose(): void; children: ReactNode; wide?: boolean; large?: boolean; className?: string; onKey?(event: KeyboardEvent): void }) {
+export function Dialog({ title, onClose, children, wide = false, large = false, className, onKey }: { title: string; onClose(): void; children: ReactNode; wide?: boolean; large?: boolean; className?: string; onKey?(event: KeyboardEvent): void }) {
   const box = useRef<HTMLElement>(null)
   // Focus moves into the dialog on open and goes back to what had it on close.
   useEffect(() => {
